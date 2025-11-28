@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced RAG Chatbot</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .message {
+            animation: fadeIn 0.3s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3b82f6;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-purple-50 via-blue-50 to-indigo-100 min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-7xl">
+        <!-- Header -->
+        <div class="bg-gradient-to-r from-purple-600 via-blue-600 to-indigo-600 text-white rounded-2xl shadow-2xl p-8 mb-6">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h1 class="text-4xl font-bold mb-2">🧠 Advanced RAG Chatbot</h1>
+                    <p class="text-blue-100">Upload documents and ask questions using semantic search</p>
+                </div>
+                <div class="text-right">
+                    <div class="bg-white/20 px-4 py-2 rounded-full">
+                        <span id="chunkCount" class="font-semibold">0 chunks</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+            <!-- Sidebar -->
+            <div class="lg:col-span-1">
+                <div class="bg-white rounded-2xl shadow-lg p-6 mb-6">
+                    <h2 class="text-xl font-bold mb-4 text-gray-800">⚙️ Settings</h2>
+                    
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">API Key</label>
+                        <input 
+                            type="password" 
+                            id="apiKey" 
+                            placeholder="Enter Anthropic API Key"
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        >
+                        <p class="text-xs text-gray-500 mt-1">Get from console.anthropic.com</p>
+                    </div>
+
+                    <div class="border-t pt-4">
+                        <h3 class="font-semibold mb-3 text-gray-800">📤 Upload Documents</h3>
+                        <input 
+                            type="file" 
+                            id="fileInput" 
+                            multiple 
+                            accept=".pdf,.xlsx,.xls,.csv,.txt"
+                            class="hidden"
+                        >
+                        <button 
+                            onclick="document.getElementById('fileInput').click()"
+                            class="w-full bg-gradient-to-r from-purple-600 to-blue-600 text-white py-3 rounded-lg hover:from-purple-700 hover:to-blue-700 transition-all font-medium shadow-md mb-3"
+                        >
+                            Choose Files
+                        </button>
+                        <button 
+                            id="uploadBtn"
+                            onclick="uploadFiles()"
+                            class="w-full bg-green-600 text-white py-3 rounded-lg hover:bg-green-700 transition-all font-medium shadow-md"
+                            disabled
+                        >
+                            Process Documents
+                        </button>
+                    </div>
+
+                    <div id="uploadProgress" class="hidden mt-4">
+                        <div class="bg-blue-200 rounded-full h-2">
+                            <div id="progressBar" class="bg-blue-600 h-2 rounded-full transition-all" style="width: 0%"></div>
+                        </div>
+                        <p id="progressText" class="text-sm text-gray-600 mt-2 text-center"></p>
+                    </div>
+                </div>
+
+                <!-- Document List -->
+                <div id="documentList" class="bg-white rounded-2xl shadow-lg p-6">
+                    <h3 class="font-semibold mb-3 text-gray-800">📚 Documents</h3>
+                    <div id="docItems" class="space-y-2 text-sm text-gray-600">
+                        <p>No documents uploaded</p>
+                    </div>
+                    <button 
+                        id="clearBtn"
+                        onclick="clearDocuments()"
+                        class="w-full mt-4 bg-red-100 text-red-600 py-2 rounded-lg hover:bg-red-200 transition-all font-medium hidden"
+                    >
+                        🗑️ Clear All
+                    </button>
+                </div>
+            </div>
+
+            <!-- Chat Area -->
+            <div class="lg:col-span-3">
+                <div class="bg-white rounded-2xl shadow-lg overflow-hidden flex flex-col" style="height: calc(100vh - 200px);">
+                    <!-- Messages -->
+                    <div id="chatMessages" class="flex-1 overflow-y-auto p-6 space-y-4">
+                        <div class="text-center text-gray-500 mt-20">
+                            <div class="text-6xl mb-4">🧠</div>
+                            <p class="text-xl font-bold text-gray-700">Welcome to RAG Chatbot</p>
+                            <p class="text-sm mt-2">Upload documents to get started</p>
+                            <div class="flex justify-center gap-2 mt-4">
+                                <span class="bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs">📄 PDF</span>
+                                <span class="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs">📊 Excel</span>
+                                <span class="bg-purple-100 text-purple-700 px-3 py-1 rounded-full text-xs">📝 CSV</span>
+                                <span class="bg-gray-100 text-gray-700 px-3 py-1 rounded-full text-xs">📃 TXT</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Input -->
+                    <div class="p-6 border-t bg-gray-50">
+                        <div class="flex gap-3">
+                            <input 
+                                type="text" 
+                                id="queryInput" 
+                                placeholder="Ask a question about your documents..."
+                                class="flex-1 px-4 py-3 border-2 border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                onkeypress="if(event.key === 'Enter') sendQuery()"
+                            >
+                            <button 
+                                onclick="sendQuery()"
+                                class="px-6 py-3 bg-gradient-to-r from-purple-600 to-blue-600 text-white rounded-xl hover:from-purple-700 hover:to-blue-700 transition-all font-medium shadow-lg"
+                            >
+                                Send
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
